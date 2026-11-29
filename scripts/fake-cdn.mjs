@@ -30,8 +30,8 @@ export function fakeCdn({ base, prefix }) {
 	const requests = [];
 	const store = {
 		objects,
-		exists: (key) => objects.has(key),
-		put(key, path, options = {}) {
+		exists: async (key) => objects.has(key),
+		async put(key, path, options = {}) {
 			if (options.onlyIfMissing && objects.has(key))
 				throw Object.assign(new Error("exists"), { code: "EEXIST" });
 			objects.set(key, { bytes: readFileSync(path), ...options });

@@ -1,7 +1,8 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { promisify } from "node:util";
 
 // Cloudflare's browser integrity check rejects clients without a User-Agent.
 export const USER_AGENT = "flow-like-editors-publisher/1";
@@ -10,6 +11,8 @@ export const REVALIDATE = "no-cache, max-age=0, must-revalidate";
 // The edge can keep a 404 it served before an upload for a few minutes.
 export const NOT_FOUND_ATTEMPTS = 9;
 export const NOT_FOUND_RETRY_MS = 30_000;
+// Uploads in flight at once. Each one is an aws CLI process plus a read-back.
+export const UPLOAD_CONCURRENCY = 16;
 
 const TEXT = "charset=utf-8";
 const TYPES = [
@@ -102,9 +105,13 @@ export function readEditor(directory) {
 	return { runtime, runtimeBytes, files };
 }
 
+const execFileAsync = promisify(execFile);
+const runAsync = async (file, args, options) =>
+	(await execFileAsync(file, args, options)).stdout;
+
 /** An S3-compatible bucket reached through the aws CLI (Cloudflare R2 in production). */
 export class ObjectStore {
-	constructor({ bucket, endpoint, run = execFileSync }) {
+	constructor({ bucket, endpoint, run = runAsync }) {
 		if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket || ""))
 			throw new Error(`Invalid bucket name: ${bucket}`);
 		this.bucket = bucket;
@@ -112,7 +119,7 @@ export class ObjectStore {
 		this.run = run;
 	}
 
-	command(operation, args) {
+	async command(operation, args) {
 		const command = [
 			"--no-cli-pager",
 			"--output",
@@ -125,9 +132,8 @@ export class ObjectStore {
 			...args,
 		];
 		try {
-			const output = this.run("aws", command, {
+			const output = await this.run("aws", command, {
 				encoding: "utf8",
-				stdio: ["ignore", "pipe", "pipe"],
 				maxBuffer: 16 * 1024 * 1024,
 			});
 			return JSON.parse(output || "{}");
@@ -145,12 +151,16 @@ export class ObjectStore {
 		}
 	}
 
-	exists(key) {
-		return this.command("head-object", ["--key", key]) !== null;
+	async exists(key) {
+		return (await this.command("head-object", ["--key", key])) !== null;
 	}
 
-	put(key, path, { cacheControl = IMMUTABLE, onlyIfMissing = false } = {}) {
-		this.command("put-object", [
+	async put(
+		key,
+		path,
+		{ cacheControl = IMMUTABLE, onlyIfMissing = false } = {},
+	) {
+		await this.command("put-object", [
 			"--key",
 			key,
 			"--body",
@@ -165,6 +175,28 @@ export class ObjectStore {
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Runs `task` for every item with at most `limit` in flight. After the first
+ * failure no new items start, and the returned promise rejects with that error.
+ */
+export async function eachLimit(items, limit, task) {
+	let next = 0;
+	let failed = false;
+	const worker = async () => {
+		while (!failed && next < items.length) {
+			const item = items[next++];
+			try {
+				await task(item);
+			} catch (error) {
+				failed = true;
+				throw error;
+			}
+		}
+	};
+	const workers = Math.max(1, Math.min(limit, items.length));
+	await Promise.all(Array.from({ length: workers }, worker));
+}
 
 /** Downloads a published object anonymously and checks it is exactly `expected`. */
 export async function readBack(

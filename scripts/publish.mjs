@@ -18,7 +18,9 @@ import {
 	IMMUTABLE,
 	ObjectStore,
 	REVALIDATE,
+	UPLOAD_CONCURRENCY,
 	USER_AGENT,
+	eachLimit,
 	integrity,
 	publicBase,
 	readBack,
@@ -45,7 +47,8 @@ export function builtEditors(artifacts) {
  * runtime.json, so a published runtime.json always describes a complete editor.
  */
 async function publishEditor({ id, directory }, context) {
-	const { store, prefix, base, fingerprint, fetch, wait, log } = context;
+	const { store, prefix, base, fingerprint, fetch, wait, log, concurrency } =
+		context;
 	const { runtime, runtimeBytes, files } = readEditor(directory);
 	const expected = fingerprint(id);
 	if (runtime.fingerprint !== expected)
@@ -54,17 +57,19 @@ async function publishEditor({ id, directory }, context) {
 		);
 	const key = `${prefix}/${id}/${expected}`;
 	const url = `${base}/${id}/${expected}`;
-	if (store.exists(`${key}/runtime.json`)) {
+	if (await store.exists(`${key}/runtime.json`)) {
 		// The index describes the published copy, which a rebuild need not match byte for byte.
 		log(`${id} ${expected} is already published.`);
 		return null;
 	}
-	for (const file of files) {
-		store.put(`${key}/${file.name}`, file.path, { cacheControl: IMMUTABLE });
+	await eachLimit(files, concurrency, async (file) => {
+		await store.put(`${key}/${file.name}`, file.path, {
+			cacheControl: IMMUTABLE,
+		});
 		await readBack(`${url}/${encodePath(file.name)}`, file, { fetch, wait });
-	}
+	});
 	try {
-		store.put(`${key}/runtime.json`, join(directory, "runtime.json"), {
+		await store.put(`${key}/runtime.json`, join(directory, "runtime.json"), {
 			cacheControl: IMMUTABLE,
 			onlyIfMissing: true,
 		});
@@ -105,6 +110,7 @@ export async function publish({
 	fetch = globalThis.fetch,
 	wait,
 	log = console.log,
+	concurrency = UPLOAD_CONCURRENCY,
 }) {
 	const context = {
 		store,
@@ -114,6 +120,7 @@ export async function publish({
 		fetch,
 		wait,
 		log,
+		concurrency,
 	};
 	if (!/^[a-f0-9]{40}$/.test(commit || ""))
 		throw new Error("Pass the full commit SHA the editors were built from.");
@@ -173,7 +180,7 @@ export async function publish({
 		const bytes = Buffer.from(`${JSON.stringify(index, null, 2)}\n`);
 		writeFileSync(path, bytes);
 		try {
-			store.put(`${context.prefix}/index/${commit}.json`, path, {
+			await store.put(`${context.prefix}/index/${commit}.json`, path, {
 				cacheControl: IMMUTABLE,
 				onlyIfMissing: true,
 			});
@@ -187,7 +194,7 @@ export async function publish({
 			log(`The index for ${commit} already exists; keeping it.`);
 		}
 		// The edge may serve the previous index.json for a while; consumers pin per-commit indexes.
-		store.put(`${context.prefix}/index.json`, path, {
+		await store.put(`${context.prefix}/index.json`, path, {
 			cacheControl: REVALIDATE,
 		});
 	} finally {

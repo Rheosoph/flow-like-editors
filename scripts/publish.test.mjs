@@ -130,6 +130,67 @@ test(
 );
 
 test(
+	"files upload in parallel and runtime.json waits for every read-back",
+	withArtifacts(async (root) => {
+		const cdn = fakeCdn({ base: BASE, prefix: PREFIX });
+		const files = Object.fromEntries(
+			Array.from({ length: 12 }, (_, i) => [`chunk${i}.wasm`, `c${i}`]),
+		);
+		writeEditor(join(root, "editor-pdfcraft"), files, FINGERPRINTS.pdfcraft);
+		writeEditor(
+			join(root, "editor-wordcraft"),
+			{ "w.js": "w" },
+			FINGERPRINTS.wordcraft,
+		);
+		let inFlight = 0;
+		let peak = 0;
+		let readBacks = 0;
+		let readBacksBeforeRuntime = null;
+		const put = cdn.store.put;
+		cdn.store.put = async (key, ...rest) => {
+			if (key.endsWith(`${FINGERPRINTS.pdfcraft}/runtime.json`))
+				readBacksBeforeRuntime = readBacks;
+			inFlight++;
+			peak = Math.max(peak, inFlight);
+			await new Promise((resolve) => setTimeout(resolve, 2));
+			inFlight--;
+			return put(key, ...rest);
+		};
+		const fetch = async (url, init) => {
+			const response = await cdn.fetch(url, init);
+			if (url.includes("/pdfcraft/") && url.endsWith(".wasm")) readBacks++;
+			return response;
+		};
+		await publish({ ...options(cdn, root), fetch, concurrency: 4 });
+		assert.equal(peak, 4);
+		assert.equal(readBacksBeforeRuntime, 12);
+	}),
+);
+
+test(
+	"a failed upload leaves runtime.json unpublished",
+	withArtifacts(async (root) => {
+		const cdn = fakeCdn({ base: BASE, prefix: PREFIX });
+		writeEditor(
+			join(root, "editor-pdfcraft"),
+			{ "a.js": "a", "b.js": "b", "c.js": "c" },
+			FINGERPRINTS.pdfcraft,
+		);
+		const put = cdn.store.put;
+		cdn.store.put = async (key, ...rest) => {
+			if (key.endsWith("/b.js")) throw new Error("S3 put-object failed");
+			return put(key, ...rest);
+		};
+		await assert.rejects(publish(options(cdn, root)), /put-object failed/);
+		assert.ok(
+			!cdn.objects.has(
+				`${PREFIX}/pdfcraft/${FINGERPRINTS.pdfcraft}/runtime.json`,
+			),
+		);
+	}),
+);
+
+test(
 	"already published editors are kept and indexed from the CDN copy",
 	withArtifacts(async (root) => {
 		const cdn = fakeCdn({ base: BASE, prefix: PREFIX });

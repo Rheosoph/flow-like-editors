@@ -7,6 +7,7 @@ import {
 	ObjectStore,
 	USER_AGENT,
 	contentType,
+	eachLimit,
 	integrity,
 	isPublished,
 	publicBase,
@@ -76,7 +77,7 @@ test("a built editor must match its runtime.json exactly", () => {
 	}
 });
 
-test("the store reports missing objects, refused conditional writes, and hides provider errors", () => {
+test("the store reports missing objects, refused conditional writes, and hides provider errors", async () => {
 	const calls = [];
 	const failing = (stderr) => () => {
 		throw Object.assign(new Error("failed"), { stderr });
@@ -89,7 +90,7 @@ test("the store reports missing objects, refused conditional writes, and hides p
 			return "{}";
 		},
 	});
-	store.put("editors/pdfcraft/f/craft.js", "/tmp/craft.js", {
+	await store.put("editors/pdfcraft/f/craft.js", "/tmp/craft.js", {
 		onlyIfMissing: true,
 	});
 	const args = calls[0][1];
@@ -106,26 +107,24 @@ test("the store reports missing objects, refused conditional writes, and hides p
 		"text/javascript; charset=utf-8",
 	);
 	assert.equal(
-		new ObjectStore({
+		await new ObjectStore({
 			bucket: "b-1",
 			run: failing("An error occurred (404) when calling HeadObject"),
 		}).exists("k"),
 		false,
 	);
-	assert.throws(
-		() =>
-			new ObjectStore({
-				bucket: "b-1",
-				run: failing("(PreconditionFailed)"),
-			}).put("k", "/p", { onlyIfMissing: true }),
+	await assert.rejects(
+		new ObjectStore({
+			bucket: "b-1",
+			run: failing("(PreconditionFailed)"),
+		}).put("k", "/p", { onlyIfMissing: true }),
 		{ code: "EEXIST" },
 	);
-	assert.throws(
-		() =>
-			new ObjectStore({
-				bucket: "b-1",
-				run: failing("secret-endpoint-token"),
-			}).put("k", "/p"),
+	await assert.rejects(
+		new ObjectStore({
+			bucket: "b-1",
+			run: failing("secret-endpoint-token"),
+		}).put("k", "/p"),
 		(error) => !error.message.includes("secret"),
 	);
 	assert.throws(
@@ -191,4 +190,31 @@ test("publication checks distinguish missing from failing CDN answers", async ()
 		}),
 		/HTTP 500/,
 	);
+});
+
+test("eachLimit keeps at most `limit` tasks in flight and stops starting after a failure", async () => {
+	let inFlight = 0;
+	let peak = 0;
+	const done = [];
+	await eachLimit([1, 2, 3, 4, 5, 6, 7], 3, async (item) => {
+		inFlight++;
+		peak = Math.max(peak, inFlight);
+		await new Promise((resolve) => setTimeout(resolve, 8 - item));
+		inFlight--;
+		done.push(item);
+	});
+	assert.equal(peak, 3);
+	assert.deepEqual(done.sort(), [1, 2, 3, 4, 5, 6, 7]);
+
+	const started = [];
+	await assert.rejects(
+		eachLimit([1, 2, 3, 4, 5, 6], 2, async (item) => {
+			started.push(item);
+			await new Promise((resolve) => setTimeout(resolve, 1));
+			if (item === 2) throw new Error("upload failed");
+		}),
+		/upload failed/,
+	);
+	await new Promise((resolve) => setTimeout(resolve, 10));
+	assert.ok(started.length < 6, `started ${started.join(", ")}`);
 });
