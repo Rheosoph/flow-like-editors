@@ -1,0 +1,22 @@
+{
+	"name": "flow-like-editors",
+	"private": true,
+	"type": "module",
+	"description": "File editors for Flow-Like, built from pinned upstream sources and published to the CDN by content.",
+	"engines": {
+		"node": ">=24"
+	},
+	"scripts": {
+		"build": "node packages/craft-viewers/build-web.mjs",
+		"fingerprints": "node packages/craft-viewers/fingerprint.mjs",
+		"plan": "node scripts/plan.mjs --base https://cdn.flow-like.com/editors",
+		"lint": "biome check .",
+		"format": "biome format --write .",
+		"test": "node --test scripts/cdn.test.mjs scripts/publish.test.mjs packages/craft-viewers/fingerprint.test.mjs packages/craft-viewers/mcp.test.mjs packages/craft-viewers/host.test.mjs packages/craft-viewers/deckcraft-thumbnail.test.mjs packages/craft-viewers/build-lock.test.mjs packages/craft-viewers/build-pool.test.mjs packages/craft-viewers/build-tools.test.mjs packages/craft-viewers/build-cache.test.mjs packages/craft-viewers/build-options.test.mjs packages/craft-viewers/build-timings.test.mjs packages/craft-viewers/wasm-startup.test.mjs packages/craft-viewers/inventory-patch.test.mjs packages/craft-viewers/licenses.test.mjs packages/craft-viewers/codec-policy.test.mjs packages/craft-viewers/soundcraft/audio.test.mjs packages/craft-viewers/filmcraft/browser-codecs.test.mjs packages/wordcraft/host.test.mjs",
+		"test:browser": "node --test packages/craft-viewers/deckcraft/browser-media.test.mjs"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "1.9.4",
+		"puppeteer": "25.18.1"
+	}
+}

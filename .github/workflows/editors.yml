@@ -1,0 +1,136 @@
+name: Editors
+
+# Builds every editor whose fingerprint has no published runtime.json on the CDN:
+# on pull requests that is exactly the editors the change affects. Pushes to main
+# publish them under <base>/<editor>/<fingerprint>/ and refresh the index.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: editors-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  EDITORS_PUBLIC_BASE: ${{ vars.EDITORS_PUBLIC_BASE || 'https://cdn.flow-like.com/editors' }}
+
+jobs:
+  plan:
+    name: Find unpublished editors
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      editors: ${{ steps.plan.outputs.editors }}
+      any: ${{ steps.plan.outputs.any }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - id: plan
+        run: node scripts/plan.mjs --base "$EDITORS_PUBLIC_BASE"
+
+  build:
+    name: Build ${{ matrix.editor }}
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        editor: ${{ fromJSON(needs.plan.outputs.editors) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Free disk space for the WebAssembly build
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      # ring compiles C for wasm32, which needs clang with a WebAssembly backend.
+      - name: Install clang and LLVM
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang llvm
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install
+          rustup target add wasm32-unknown-unknown
+          rustc --version
+      - name: Restore Cargo downloads and wasm-bindgen
+        uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target/craft-viewers/tools
+            target/wordcraft/tools
+          key: editors-${{ matrix.editor }}-${{ hashFiles('rust-toolchain.toml', 'packages/wordcraft/upstream.json', format('packages/craft-viewers/{0}/upstream.json', matrix.editor)) }}
+          restore-keys: editors-${{ matrix.editor }}-
+      - name: Build
+        env:
+          CARGO_BUILD_JOBS: "4"
+          CRAFT_BUILD_CONCURRENCY: "1"
+        run: node packages/craft-viewers/build-web.mjs "${{ matrix.editor }}"
+      - name: Check the build against its fingerprint and runtime.json
+        run: node scripts/verify-build.mjs "${{ matrix.editor }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: editor-${{ matrix.editor }}
+          path: dist/${{ matrix.editor }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    name: Publish to the CDN
+    needs: [plan, build]
+    # Finished editors publish even when another editor failed; the index then stays unchanged.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: cdn
+    concurrency:
+      group: editors-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Download built editors
+        if: needs.plan.outputs.any == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: editor-*
+          path: artifacts
+      - name: Publish, read back and index
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.CDN_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CDN_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ vars.CDN_REGION || 'auto' }}
+          AWS_EC2_METADATA_DISABLED: "true"
+          CDN_BUCKET: ${{ vars.CDN_BUCKET }}
+          CDN_S3_ENDPOINT: ${{ secrets.CDN_S3_ENDPOINT }}
+          EDITORS_PREFIX: ${{ vars.EDITORS_PREFIX || 'editors' }}
+        run: |
+          node scripts/publish.mjs \
+            --artifacts artifacts \
+            --base "$EDITORS_PUBLIC_BASE" \
+            --bucket "$CDN_BUCKET" \
+            --prefix "$EDITORS_PREFIX" \
+            --endpoint "$CDN_S3_ENDPOINT" \
+            --commit "$GITHUB_SHA" \
+            --repository "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"

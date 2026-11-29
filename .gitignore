@@ -1,0 +1,6 @@
+# Build caches: upstream checkouts, Cargo targets and installed wasm-bindgen.
+/target/
+# Built editors, one directory per editor, published by CI.
+/dist/
+node_modules/
+.DS_Store
