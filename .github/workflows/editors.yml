@@ -96,6 +96,8 @@ jobs:
         with:
           name: editor-${{ matrix.editor }}
           path: dist/${{ matrix.editor }}
+          # runtime.json lists every built file, including upstream licences under dot-directories.
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
