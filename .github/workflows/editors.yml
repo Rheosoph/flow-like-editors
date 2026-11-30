@@ -87,7 +87,8 @@ jobs:
           restore-keys: editors-${{ matrix.editor }}-
       - name: Build
         env:
-          CARGO_BUILD_JOBS: ${{ matrix.editor == 'solidcraft' && '2' || '4' }}
+          # At two jobs SolidCraft's UI crate and thin-LTO link outgrow the runner about half the time.
+          CARGO_BUILD_JOBS: ${{ matrix.editor == 'solidcraft' && '1' || '4' }}
           CRAFT_BUILD_CONCURRENCY: "1"
         run: node packages/craft-viewers/build-web.mjs "${{ matrix.editor }}"
       - name: Check the build against its fingerprint and runtime.json
