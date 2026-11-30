@@ -17,6 +17,27 @@ export default function prepare({
 		"apps/solidcraft-web/src/host.rs",
 		readFileSync(join(directory, "host.rs"), "utf8"),
 	);
+	// wasm-bindgen strips the line tables, but holds the 1.45 GB module carrying
+	// them in memory first, which exhausts a 16 GB CI runner.
+	write(
+		"Cargo.toml",
+		replaceOnce(
+			original("Cargo.toml"),
+			'# binary). See docs/crash-reports.md.\ndebug = "line-tables-only"',
+			"# binary). See docs/crash-reports.md.\ndebug = false",
+			"release line tables",
+		),
+	);
+	// Only upstream's page loads the compute worker; the host never starts it.
+	write(
+		"apps/solidcraft-web/Cargo.toml",
+		replaceOnce(
+			original("apps/solidcraft-web/Cargo.toml"),
+			'[[bin]]\nname = "solidcraft-compute-worker"\npath = "src/compute_worker.rs"\n\n',
+			"",
+			"compute worker binary",
+		),
+	);
 
 	let engine = original("crates/engine/src/lib.rs");
 	engine += `
@@ -155,7 +176,6 @@ impl SolveApp {
 		),
 	);
 	prepareLiveMcp({ id: "solidcraft", source, write, original, replaceOnce });
-	// Default features add anonymous usage statistics with their own network
-	// endpoint; the compute worker is a second binary only upstream's page loads.
-	return { cargoArgs: ["--no-default-features", "--bin", "solidcraft-web"] };
+	// Default features add anonymous usage statistics with their own network endpoint.
+	return { cargoArgs: ["--no-default-features"] };
 }

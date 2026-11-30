@@ -57,6 +57,12 @@ const choices = new Map([
 		"(MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0",
 		"MIT AND OFL-1.1 AND Ubuntu-font-1.0",
 	],
+	// solidcraft-look: SolidCraft's UI icon artwork may ship as part of SolidCraft
+	// builds (LICENSE-BRAND 2a/3b); its IBM Plex fonts are OFL-1.1.
+	[
+		"(MIT OR Apache-2.0) AND LicenseRef-SolidCraft-Brand AND OFL-1.1",
+		"MIT AND LicenseRef-SolidCraft-Brand AND OFL-1.1",
+	],
 	["MPL-2.0", "MPL-2.0"],
 ]);
 

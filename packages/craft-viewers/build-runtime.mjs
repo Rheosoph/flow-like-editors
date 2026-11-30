@@ -369,7 +369,7 @@ if (!cacheHit) {
 	const attributionFiles = run(
 		"git",
 		["ls-tree", "-r", "--name-only", pin.revision],
-		{ encoding: "utf8", stdio: "pipe" },
+		{ encoding: "utf8", stdio: "pipe", maxBuffer: 64 * 1024 * 1024 },
 	)
 		.trim()
 		.split("\n")

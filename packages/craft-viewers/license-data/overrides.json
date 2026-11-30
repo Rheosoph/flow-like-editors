@@ -1671,5 +1671,54 @@
 			"https://github.com/KaTeX/KaTeX/blob/90de97946bb60aa82108d6dbb217cf10602d8709/LICENSE"
 		],
 		"revision": "08cae05377938391117913ca4f278e6a3ffb6a8a"
+	},
+	"bitfields@1.0.3": {
+		"files": ["bitfields-rs-a3c3d994c87c/LICENSE"],
+		"sources": [
+			"https://raw.githubusercontent.com/gregorygaines/bitfields-rs/a3c3d994c87c4f9cab566b3bbb5eb9bd1b2a9a98/LICENSE"
+		],
+		"revision": "a3c3d994c87c4f9cab566b3bbb5eb9bd1b2a9a98"
+	},
+	"bitfields-impl@1.0.3": {
+		"files": ["bitfields-rs-a3c3d994c87c/LICENSE"],
+		"sources": [
+			"https://raw.githubusercontent.com/gregorygaines/bitfields-rs/a3c3d994c87c4f9cab566b3bbb5eb9bd1b2a9a98/LICENSE"
+		],
+		"revision": "a3c3d994c87c4f9cab566b3bbb5eb9bd1b2a9a98"
+	},
+	"cavalier_contours@0.9.0": {
+		"files": [
+			"cavalier_contours-0.9.0/LICENSE-APACHE",
+			"cavalier_contours-0.9.0/LICENSE-MIT"
+		],
+		"sources": [
+			"https://raw.githubusercontent.com/jbuckmccready/cavalier_contours/22887a824d22cd8ab50968a551f34cdb4508127f/LICENSE-APACHE",
+			"https://raw.githubusercontent.com/jbuckmccready/cavalier_contours/22887a824d22cd8ab50968a551f34cdb4508127f/LICENSE-MIT"
+		],
+		"revision": "22887a824d22cd8ab50968a551f34cdb4508127f"
+	},
+	"crc24@0.1.6": {
+		"files": ["crc24-0.1.6/LICENSE-APACHE", "crc24-0.1.6/LICENSE-MIT"],
+		"sources": [
+			"https://raw.githubusercontent.com/sellibitze/crc24-rs/f565288a93806a0202a9c5d194db80dc1dc5a7fd/LICENSE-APACHE",
+			"https://raw.githubusercontent.com/sellibitze/crc24-rs/f565288a93806a0202a9c5d194db80dc1dc5a7fd/LICENSE-MIT",
+			"https://github.com/sellibitze/crc24-rs/blob/f565288a93806a0202a9c5d194db80dc1dc5a7fd/Cargo.toml"
+		]
+	},
+	"cx448@0.1.1": {
+		"files": ["cx448-0.1.1/NOTICE.txt", "spdx/BSD-3-Clause.txt"],
+		"sources": [
+			"https://github.com/dignifiedquire/cx448/blob/58785c9ea154f646d03ccec4185f0a1ffa1c67e5/src/curve/montgomery.rs",
+			"https://github.com/dignifiedquire/cx448/blob/58785c9ea154f646d03ccec4185f0a1ffa1c67e5/src/macros.rs",
+			"https://raw.githubusercontent.com/spdx/license-list-data/31ba1a50e5397e00a304dbadc76531740e89ee48/text/BSD-3-Clause.txt"
+		],
+		"revision": "58785c9ea154f646d03ccec4185f0a1ffa1c67e5"
+	},
+	"lazy-regex-proc_macros@3.6.2": {
+		"files": ["lazy-regex-proc_macros-3.6.2/LICENSE"],
+		"sources": [
+			"https://raw.githubusercontent.com/Canop/lazy-regex/3263b3380ef7ca68f134340a44da87b34311edb8/LICENSE"
+		],
+		"revision": "3263b3380ef7ca68f134340a44da87b34311edb8"
 	}
 }
