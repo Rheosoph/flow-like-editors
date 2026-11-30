@@ -52,6 +52,14 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
+      # SolidCraft's largest crates each take several GB in rustc; the runner has 16 GB.
+      - name: Add swap for the largest editor builds
+        run: |
+          sudo fallocate -l 24G /swapfile-editors
+          sudo chmod 600 /swapfile-editors
+          sudo mkswap /swapfile-editors
+          sudo swapon /swapfile-editors
+          free -h
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
         with:
           persist-credentials: false
@@ -79,7 +87,7 @@ jobs:
           restore-keys: editors-${{ matrix.editor }}-
       - name: Build
         env:
-          CARGO_BUILD_JOBS: "4"
+          CARGO_BUILD_JOBS: ${{ matrix.editor == 'solidcraft' && '2' || '4' }}
           CRAFT_BUILD_CONCURRENCY: "1"
         run: node packages/craft-viewers/build-web.mjs "${{ matrix.editor }}"
       - name: Check the build against its fingerprint and runtime.json
