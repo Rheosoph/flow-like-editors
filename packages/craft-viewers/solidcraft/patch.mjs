@@ -40,8 +40,8 @@ pub fn host_command(id: &str) -> Option<std::result::Result<Value, String>> {
 	let ui = original("crates/ui-egui/src/lib.rs");
 	ui = replaceOnce(
 		ui,
-		"    pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {",
-		"    pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {\n        if let Some(result) = solidcraft_engine::host_command(id) { return result; }",
+		"    pub fn run(&mut self, id: &str, mut params: Value) -> Result<Value, String> {",
+		"    pub fn run(&mut self, id: &str, mut params: Value) -> Result<Value, String> {\n        if let Some(result) = solidcraft_engine::host_command(id) { return result; }",
 		"UI command dispatch",
 	);
 	ui = replaceOnce(
@@ -100,9 +100,9 @@ impl SolveApp {
 	);
 	viewport = replaceOnce(
 		viewport,
-		"    axis_view(app, ui, rect);\n    crate::view_angles::show(app, ui, rect);",
-		"    });\n    axis_view(app, ui, rect);\n    crate::view_angles::show(app, ui, rect);",
-		"native preview navigation",
+		"    crate::sketch_cursor_readout::show(app, &painter, &proj, badge_at);\n}",
+		"    crate::sketch_cursor_readout::show(app, &painter, &proj, badge_at);\n    });\n}",
+		"preview document overlays end",
 	);
 	write("crates/ui-egui/src/viewport.rs", viewport);
 
@@ -155,4 +155,7 @@ impl SolveApp {
 		),
 	);
 	prepareLiveMcp({ id: "solidcraft", source, write, original, replaceOnce });
+	// Default features add anonymous usage statistics with their own network
+	// endpoint; the compute worker is a second binary only upstream's page loads.
+	return { cargoArgs: ["--no-default-features", "--bin", "solidcraft-web"] };
 }

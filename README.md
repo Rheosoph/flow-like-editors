@@ -16,7 +16,7 @@ Flow-Like and its forks only reference published editors. They do not build them
 | `gridcraft` | Flows Sheets | storytold/gridcraft | 0.19.1 |
 | `pdfcraft` | Flows PDF | storytold/pdfcraft | 0.22.0 |
 | `photocraft` | Flows Photo | storytold/photocraft | 0.23.1 |
-| `solidcraft` | Flows CAD | tangency-labs/solidcraft | 0.30.0 |
+| `solidcraft` | Flows CAD | tangency-labs/solidcraft | 0.52.0 |
 | `soundcraft` | Flows Audio | storytold/soundcraft | 0.20.1 |
 | `vectorcraft` | Flows Vector | storytold/vectorcraft | 0.24.1 |
 
@@ -164,8 +164,10 @@ Give this repository its own R2 token. Do not reuse one from another workflow.
   - for MPL-2.0 code, the exact source archive. At the moment that is `krilla`,
     whose `content.rs` adapts MPL-licensed resvg code.
 - The upstream editors are under MIT OR Apache-2.0.
-- **SolidCraft brand licence.** Since 2026-11-10, SolidCraft (`tangency-labs/solidcraft`)
-  ships a `LICENSE-BRAND`. It puts the SolidCraft name, logo and app icon, and the UI
-  icon artwork in `crates/look/icons/design/svg`, under a separate brand licence;
-  the code stays MIT OR Apache-2.0. The current pin (0.30.0, 2026-11-02) predates
-  it. Upgrading past it needs our own fork with that artwork replaced.
+- **SolidCraft brand licence.** SolidCraft (`tangency-labs/solidcraft`) ships a
+  `LICENSE-BRAND`. Since its 2026-11-27 revision it covers only the SolidCraft name,
+  logo, app icon and brand kit (`assets/branding`, `assets/icons/app`) and the
+  interface icon masters in `crates/look/icons/design/svg`; all code, including the
+  UI, is MIT OR Apache-2.0. Our build ships as "Flows CAD" with its own page, so the
+  logo and app icon never load, and `assertNoBrandArtwork` fails the build if either
+  appears in the WASM. The interface icons ship as part of the SolidCraft build.

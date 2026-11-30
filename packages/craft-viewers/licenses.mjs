@@ -87,12 +87,18 @@ export function hashLicenseInputs(hash) {
 		hash.update(relative(directory, path)).update(readFileSync(path));
 }
 
+// Logos and app icons: storytold keeps them in docs/brand, SolidCraft in
+// assets/branding and assets/icons/app (LICENSE-BRAND). SolidCraft's UI icon
+// artwork may ship as part of SolidCraft builds and is not listed here.
+const brandDirectories = ["docs/brand", "assets/branding", "assets/icons/app"];
+
 export function assertNoBrandArtwork(source, wasmBytes) {
-	const brand = join(source, "docs/brand");
-	if (!existsSync(brand)) return;
-	for (const path of filesBelow(brand).filter((path) =>
-		/\.(svg|png)$/i.test(path),
-	)) {
+	const assets = brandDirectories
+		.map((directory) => join(source, directory))
+		.filter((directory) => existsSync(directory))
+		.flatMap((directory) => filesBelow(directory))
+		.filter((path) => /\.(svg|png)$/i.test(path));
+	for (const path of assets) {
 		const asset = readFileSync(path);
 		const paths = /\.svg$/i.test(path)
 			? [...asset.toString("utf8").matchAll(/\bd\s*=\s*(["'])(.*?)\1/g)]

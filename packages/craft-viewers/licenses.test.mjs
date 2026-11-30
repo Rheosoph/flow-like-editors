@@ -542,20 +542,27 @@ test(
 test("brand verification rejects complete SVG and PNG assets in a binary", (t) => {
 	const directory = mkdtempSync(join(tmpdir(), "craft-brand-test-"));
 	t.after(() => rmSync(directory, { recursive: true, force: true }));
-	for (const [name, bytes] of [
-		["mark.svg", Buffer.from('<svg><path d="M0 0L1 1"/></svg>')],
-		["mark.png", Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4])],
-	]) {
-		put(join(directory, "docs/brand", name), bytes);
-		assert.throws(
-			() =>
-				assertNoBrandArtwork(
-					directory,
-					Buffer.concat([Buffer.from("WASM"), bytes, Buffer.from("END")]),
-				),
-			/Restricted brand artwork remains/,
-		);
-	}
+	for (const brand of [
+		"docs/brand",
+		"assets/branding/logo",
+		"assets/icons/app",
+	])
+		for (const [name, bytes] of [
+			["mark.svg", Buffer.from('<svg><path d="M0 0L1 1"/></svg>')],
+			["mark.png", Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4])],
+		]) {
+			const path = join(directory, brand, name);
+			put(path, bytes);
+			assert.throws(
+				() =>
+					assertNoBrandArtwork(
+						directory,
+						Buffer.concat([Buffer.from("WASM"), bytes, Buffer.from("END")]),
+					),
+				/Restricted brand artwork remains/,
+			);
+			rmSync(path);
+		}
 });
 
 test("brand verification catches embedded SVG drawing geometry without the source SVG", (t) => {

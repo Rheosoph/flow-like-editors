@@ -115,6 +115,11 @@ fn check_gltf(bytes: &[u8], extension: &str) -> Result<(), String> {
 }
 
 pub fn start() {
+    solidcraft_engine::kernel::start();
+    solidcraft_ui_egui::i18n::install();
+    solidcraft_look::install_tables();
+    solidcraft_ui_egui::workspace::install_tabs();
+    solidcraft_ui_egui::navigation_slots::install();
     solidcraft_engine::set_host_command(Some(host_command));
     wasm_bindgen_futures::spawn_local(async {
         match start_app().await {
@@ -133,16 +138,25 @@ async fn start_app() -> Result<(), String> {
         .map_err(|_| "Invalid model canvas.")?;
     let runner = eframe::WebRunner::new();
     let mut options = eframe::WebOptions {
-        depth_buffer: 32,
+        depth_buffer: 0,
         ..Default::default()
     };
-    if web_sys::window()
-        .and_then(|w| w.location().search().ok())
-        .is_some_and(|q| q.contains("webgl"))
-        && let eframe::egui_wgpu::WgpuSetup::CreateNew(create) =
-            &mut options.wgpu_options.wgpu_setup
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(create) = &mut options.wgpu_options.wgpu_setup
     {
-        create.instance_descriptor.backends = eframe::wgpu::Backends::GL;
+        if web_sys::window()
+            .and_then(|w| w.location().search().ok())
+            .is_some_and(|q| q.contains("webgl"))
+        {
+            create.instance_descriptor.backends = eframe::wgpu::Backends::GL;
+        }
+        let base = create.device_descriptor.clone();
+        create.device_descriptor = std::sync::Arc::new(move |adapter| {
+            let mut descriptor =
+                solidcraft_viewport_gpu::window_device_request(adapter, base(adapter));
+            descriptor.required_features |=
+                adapter.features() & eframe::wgpu::Features::INDIRECT_FIRST_INSTANCE;
+            descriptor
+        });
     }
     runner
         .start(
@@ -151,9 +165,11 @@ async fn start_app() -> Result<(), String> {
             Box::new(|cc| {
                 CONTEXT.with(|ctx| *ctx.borrow_mut() = Some(cc.egui_ctx.clone()));
                 solidcraft_ui_egui::fonts::setup_fonts(&cc.egui_ctx);
+                solidcraft_ui_egui::gpu::install_cpu_picture_renderer();
                 let mut app = SolveApp::new(Session::default(), Services::default());
+                app.embed_editor = true;
                 if let Some(rs) = &cc.wgpu_render_state {
-                    app.set_wgpu(rs, 32, 0, 1);
+                    install_viewport(&mut app, rs);
                 }
                 app.home.open = false;
                 Ok(Box::new(Host {
@@ -173,6 +189,24 @@ async fn start_app() -> Result<(), String> {
         })?;
     std::mem::forget(runner);
     Ok(())
+}
+
+// The scene draws offscreen with its own depth buffer; egui's pass has none.
+fn install_viewport(app: &mut SolveApp, rs: &eframe::egui_wgpu::RenderState) {
+    const DEPTH_BITS: u8 = 32;
+    solidcraft_ui_egui::gpu::watch_window(rs, 1);
+    let backend = rs.adapter.get_info().backend;
+    let depth = eframe::egui_wgpu::depth_format_from_bits(DEPTH_BITS, 0);
+    let supported = solidcraft_ui_egui::gpu::supported_msaa_samples(
+        &rs.adapter,
+        &rs.device,
+        rs.target_format,
+        depth,
+    );
+    let requested =
+        solidcraft_ui_egui::gpu::scene_samples(backend, app.preferences.msaa, &supported);
+    app.set_wgpu_split(rs, DEPTH_BITS, 0, requested);
+    app.msaa_supported = solidcraft_ui_egui::gpu::scene_sample_choices(backend, supported);
 }
 
 struct Host {
@@ -205,7 +239,7 @@ impl Host {
                 if let Some(response) =
                     live_mcp::receive(&message, read_only, &mut |method, params| {
                         let (request, _reply) =
-                            solidcraft_ui_egui::ControlRequest::new(method, params);
+                            solidcraft_control::ControlRequest::new(method, params);
                         match solidcraft_ui_egui::control::handle(&mut self.app, &ctx, &request) {
                             solidcraft_ui_egui::control::Outcome::Done(reply) => {
                                 live_mcp::unwrap_control(reply)

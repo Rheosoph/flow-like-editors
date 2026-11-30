@@ -45,7 +45,15 @@ impl SolveApp {
 
     pub fn host_preview(&mut self, ui: &mut egui::Ui) {
         PREVIEW.set(true);
+        let rect = ui.max_rect();
         crate::viewport::show(self, ui);
+        let mut controls = crate::view_tiles::controls_ui(
+            ui,
+            self.session.uid,
+            self.docs.views.active().id,
+            rect,
+        );
+        crate::viewport::show_host_controls(self, &mut controls, rect);
         self.resolve_fit(ui.ctx());
         PREVIEW.set(false);
     }
