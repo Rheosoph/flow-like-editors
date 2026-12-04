@@ -40,6 +40,8 @@ impl SolveApp {
 
     pub fn host_loading(&mut self, ui: &mut egui::Ui) {
         self.host_preview(ui);
+        // The host draws no operations panel, so the load shows its own card with Cancel.
+        self.operations.panel_drew = false;
         crate::file_load::show(self, ui.ctx());
     }
 
